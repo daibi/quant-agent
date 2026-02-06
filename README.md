@@ -28,16 +28,22 @@ quant-agent/
 │       ├── three_line_sentiment.py   # 情绪周期计算
 │       └── dragon_head_selector.py   # 龙头股筛选器
 │
-└── skills/                       # 功能模块
-    ├── sentiment-monitor/        # 情绪周期监控
+└── skills/                       # 功能模块（Skill）
+    ├── sentiment-monitor/        # 情绪周期监控（盘后/盘前）
+    │   ├── README.md
     │   └── scripts/
-    │       └── run_sentiment_monitor.py
-    ├── auction-monitor-tdx/      # 通达信竞价监控
+    │       └── run_sentiment_monitor.py      # 生成情绪三线图
+    ├── dragon-pool-generator/    # 龙头股池生成器（盘后必做）
+    │   ├── README.md
     │   └── scripts/
-    │       ├── auction_collector_tdx_v2.py   # 主监控脚本
-    │       ├── dragon_auction_auto.py        # 龙抬头竞价监控
-    │       └── ...
-    └── auction-monitor/          # 基础竞价监控
+    │       └── run_pool_generator.py         # 生成次日监控股池
+    ├── auction-monitor-tdx/      # 通达信竞价监控（盘前）
+    │   ├── README.md
+    │   └── scripts/
+    │       ├── auction_collector_tdx_v2.py   # 核心采集器
+    │       ├── dragon_auction_auto.py        # 自动监控入口（推荐）
+    │       └── quick_dragon_monitor.py       # 快速监控
+    └── auction-monitor/          # 基础竞价监控（备用）
         └── scripts/
 ```
 
@@ -110,6 +116,49 @@ python -c "from src.api.tushare_client import TushareClient; print('OK: Dependen
 python run_three_line_chart.py --no-update
 ```
 
+---
+
+## 🎯 首次使用快速指南
+
+如果你是第一次使用，按照以下步骤操作：
+
+### 第1步：盘后生成股池（必须！）
+
+```bash
+# 每天收盘后（15:00后）运行
+cd skills/dragon-pool-generator/scripts
+python run_pool_generator.py
+
+# 确认生成成功
+python run_pool_generator.py --show-latest
+```
+
+### 第2步：次日竞价监控
+
+```bash
+# 次日开盘前（09:15前）
+cd skills/auction-monitor-tdx/scripts
+
+# 确保通达信已登录，然后启动监控
+python dragon_auction_auto.py
+```
+
+### 第3步：查看情绪（可选）
+
+```bash
+# 生成情绪周期图表
+cd skills/sentiment-monitor/scripts
+python run_sentiment_monitor.py
+```
+
+### 关键提示
+
+| 时间点 | 必须执行 | 说明 |
+|--------|---------|------|
+| **每日15:00后** | ✅ `dragon-pool-generator` | 生成次日股池，**必须先执行** |
+| **次日09:15** | ✅ `auction-monitor-tdx` | 竞价监控，依赖前一步的股池 |
+| **任意时间** | ⚪ `sentiment-monitor` | 情绪分析，不影响监控 |
+
 ## 📊 功能模块
 
 ### 一、情绪周期监控 (Sentiment Monitor)
@@ -168,30 +217,47 @@ python run_sentiment_monitor.py --start 20260113 --end 20260130
 
 1. **安装通达信客户端**并登录
 2. **开通 TQ 策略权限**
-3. **配置通达信路径**（在脚本中修改 `TDX_PATH`）
+3. **先生成股池**: 必须先运行 `dragon-pool-generator` 生成股池
+
+#### 核心脚本
+
+| 脚本 | 功能 | 推荐使用场景 |
+|------|------|-------------|
+| `auction_collector_tdx_v2.py` | **核心采集器**，支持手动参数 | 自定义监控参数 |
+| `dragon_auction_auto.py` | 自动监控入口，调用V2 | **日常使用推荐** |
 
 #### 使用方法
 
-**启动竞价监控（通用版）**
+**方式1: 自动监控（推荐）**
+
+非交互式，自动加载股池并监控到09:25：
 
 ```bash
 cd skills/auction-monitor-tdx/scripts
 
-# 使用通达信监控（推荐）
-python auction_collector_tdx_v2.py --pool dragon --interval 5 --duration 15
+# 自动加载dragon股池，监控15分钟，每5秒采集
+python dragon_auction_auto.py
 ```
 
-**启动龙抬头竞价监控**
+**方式2: 手动控制**
 
 ```bash
-# 自动获取当日龙头股池并监控
-python dragon_auction_auto.py
+cd skills/auction-monitor-tdx/scripts
+
+# 使用dragon股池（需先生成）
+python auction_collector_tdx_v2.py --pool dragon --interval 5 --duration 15
+
+# 使用自定义股池
+python auction_collector_tdx_v2.py --pool self --interval 5 --duration 15
 ```
 
 #### 命令行参数
 
 ```bash
-# --pool: 股票池类型 (dragon/self)
+# --pool: 股票池类型
+#   - dragon: 使用 dragon-pool-generator 生成的股池（推荐）
+#   - self:   使用自定义股票池
+#
 # --interval: 采集间隔（秒）
 # --duration: 监控时长（分钟）
 
@@ -200,42 +266,106 @@ python auction_collector_tdx_v2.py --pool dragon --interval 5 --duration 15
 
 #### 输出数据
 
-- **实时监控**: 控制台显示 TOP10 涨跌幅股票、5 档盘口
-- **数据存储**: `data/auction_tdx_data.db`
-- **数据库表**: `auction_snapshot`（包含 5 档买卖盘数据）
+| 输出类型 | 说明 | 位置 |
+|---------|------|------|
+| 实时监控 | 控制台显示 TOP10、5档盘口 | 控制台 |
+| 数据存储 | 竞价完整数据 | `data/auction_tdx_data.db` |
+| 数据表 | 5档买卖盘、涨跌幅等 | `auction_snapshot` |
+
+#### 故障排查
+
+**问题**: "无法加载龙头股池"
+
+**解决**: 
+```bash
+# 先运行股池生成器
+python skills/dragon-pool-generator/scripts/run_pool_generator.py
+
+# 再启动监控
+python skills/auction-monitor-tdx/scripts/dragon_auction_auto.py
+```
 
 ---
 
-### 三、龙头股筛选 (Dragon Head Selector)
+### 三、龙头股池生成器 (Dragon Pool Generator)
 
-基于多维度因子的龙头股筛选系统。
+**⏰ 每日必做**：盘后自动生成下一交易日的竞价监控股池。
+
+> ⚠️ **重要**: 这是 `auction-monitor-tdx` 的前置步骤，必须先运行！
+
+#### 为什么需要这个步骤？
+
+竞价监控需要知道**明天要监控哪些股票**。这个技能在每日收盘后：
+1. 拉取当日实际涨停数据
+2. 按4级筛选体系生成股池
+3. 保存到数据库供次日使用
+
+#### 使用方法
+
+**每日收盘后执行（15:00后）**:
+
+```bash
+cd skills/dragon-pool-generator/scripts
+
+# 自动生成当日股池
+python run_pool_generator.py
+
+# 查看生成的股池详情
+python run_pool_generator.py --show-latest
+```
+
+#### 4级筛选逻辑
+
+| 优先级 | 类型 | 数量占比 | 筛选条件 |
+|-------|------|---------|---------|
+| 1 | **连板龙头** | ~5% | 当日涨停 + 连板天数 > 1 |
+| 2 | **首板潜力** | ~25% | 当日涨停 + 连板天数 = 1 |
+| 3 | **人气龙头** | ~45% | 同花顺热榜 TOP100 |
+| 4 | **趋势龙头** | ~25% | 近5日涨幅 TOP50 |
+
+#### 输出数据
+
+- **数据库**: `data/auction_monitor.db`
+- **表**: `dragon_pool`
+- **用途**: 供次日 `auction-monitor-tdx` 竞价监控使用
+
+---
+
+### 四、龙头股筛选器 (Dragon Head Selector - 核心库)
+
+**🔧 开发者使用**：核心选股逻辑库，被 `dragon-pool-generator` 调用。
+
+#### 适用场景
+
+- 在其他Python脚本中集成选股功能
+- 自定义选股逻辑
+- 批量生成历史股池数据
 
 #### 使用方式
-
-在其他脚本中导入使用：
 
 ```python
 from src.data.dragon_head_selector import DragonHeadSelector
 from src.api.tushare_client import TushareClient
 
 client = TushareClient()
-selector = DragonHeadSelector(client)
+selector = DragonHeadSelector()
 
-# 生成股池
-df_pool = selector.select_dragon_pool(trade_date='20260206')
-print(df_pool)
+# 生成股池（盘后使用当日数据）
+pool = selector.select_dragon_pool(
+    trade_date='20260206',
+    use_previous_day=False  # False=当日数据，True=前日数据
+)
+
+# 查看结果
+for stock in pool[:10]:
+    print(f"{stock['ts_code']} {stock['ts_name']}: {stock['dragon_type']}")
 ```
 
-#### 股池分级
-
-1. **连板龙头** - 连续涨停的强势股
-2. **首板补涨** - 首个涨停的潜力股
-3. **热榜龙头** - 热度排名前列的股票
-4. **趋势龙头** - 技术面趋势向上的股票
+> 💡 **普通用户**: 直接使用 `dragon-pool-generator` 即可，无需手动调用此库。
 
 ---
 
-### 四、数据管理
+### 五、数据管理
 
 #### 日线数据更新
 
@@ -275,31 +405,98 @@ prev_day = cal_manager.get_previous_trading_day('20260206')
 
 ## 📈 典型工作流
 
-### 盘前准备（08:45 - 09:15）
+### 技能协作关系
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                         盘后 (15:00 后)                          │
+├─────────────────────────────────────────────────────────────────┤
+│  ┌─────────────────────┐         ┌──────────────────────────┐  │
+│  │ sentiment-monitor   │         │ dragon-pool-generator    │  │
+│  │ run_sentiment_      │         │ run_pool_generator.py    │  │
+│  │   _monitor.py       │         │                          │  │
+│  └──────────┬──────────┘         └────────────┬─────────────┘  │
+│             ↓ 生成图表                        ↓ 生成股池        │
+│        output/three_line_*.png          auction_monitor.db      │
+└─────────────────────────────────────────────────────────────────┘
+                              ↓
+┌─────────────────────────────────────────────────────────────────┐
+│                       次日盘前 (08:45-09:15)                     │
+├─────────────────────────────────────────────────────────────────┤
+│  查看情绪图表，确认当日市场氛围                                   │
+│  python skills/sentiment-monitor/scripts/run_sentiment_monitor.py │
+│           --no-update                                           │
+└─────────────────────────────────────────────────────────────────┘
+                              ↓
+┌─────────────────────────────────────────────────────────────────┐
+│                      竞价时段 (09:15-09:25)                      │
+├─────────────────────────────────────────────────────────────────┤
+│  ┌───────────────────────────────────────────────────────────┐  │
+│  │              auction-monitor-tdx                           │  │
+│  │  ┌─────────────────┐         ┌───────────────────────┐   │  │
+│  │  │ dragon_auction  │   OR    │ auction_collector_    │   │  │
+│  │  │ _auto.py        │         │   tdx_v2.py           │   │  │
+│  │  └────────┬────────┘         └───────────┬───────────┘   │  │
+│  │           ↓ 读取 dragon_pool             ↓ 5秒间隔采集   │  │
+│  │           └───────────────────────────────────────┐        │  │
+│  │                                                   ↓        │  │
+│  │                             data/auction_tdx_data.db       │  │
+│  └───────────────────────────────────────────────────────────┘  │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+### 详细操作步骤
+
+#### 1. 盘后工作（每日 15:00 后）
+
+**必须执行（生成次日股池）**:
+```bash
+# 生成下一交易日竞价监控股池
+cd skills/dragon-pool-generator/scripts
+python run_pool_generator.py
+
+# 验证股池生成成功
+python run_pool_generator.py --show-latest
+```
+
+**可选（情绪分析）**:
+```bash
+# 生成情绪周期图表
+cd skills/sentiment-monitor/scripts
+python run_sentiment_monitor.py
+```
+
+#### 2. 盘前准备（08:45 - 09:15）
 
 ```bash
-# 1. 启动通达信客户端并登录
+# 1. 启动通达信客户端并登录（确保TQ策略权限可用）
 
-# 2. 更新情绪周期数据
-python skills/sentiment-monitor/scripts/run_sentiment_monitor.py --no-update
-
-# 3. 查看昨日情绪数据（决策参考）
+# 2. 查看昨日情绪数据（快速决策参考）
 ls output/three_line_*.png
 ```
 
-### 竞价监控（09:15 - 09:25）
+#### 3. 竞价监控（09:15 - 09:25）
 
+**方式1: 自动监控（推荐）**
 ```bash
-# 启动竞价监控
+cd skills/auction-monitor-tdx/scripts
+python dragon_auction_auto.py
+```
+
+**方式2: 手动控制**
+```bash
 cd skills/auction-monitor-tdx/scripts
 python auction_collector_tdx_v2.py --pool dragon --interval 5 --duration 15
 ```
 
-### 盘后分析（15:00 后）
+#### 4. 连续交易日工作流
 
 ```bash
-# 更新日线数据并生成最新情绪图
-python skills/sentiment-monitor/scripts/run_sentiment_monitor.py
+# 每天收盘后执行（15:00后）
+python skills/dragon-pool-generator/scripts/run_pool_generator.py
+
+# 次日开盘前（09:15前）
+python skills/auction-monitor-tdx/scripts/dragon_auction_auto.py
 ```
 
 ---
@@ -339,17 +536,63 @@ python auction_collector_tdx_v2.py --pool self
 |-----------|------|--------|
 | `daily_data.db` | 日线数据 | `daily_data` |
 | `trade_calendar.db` | 交易日历 | `trade_cal` |
+| `auction_monitor.db` | 股池数据 | `dragon_pool` |
 | `auction_tdx_data.db` | 竞价数据 | `auction_snapshot` |
 | `ths_members.db` | 同花顺板块 | `ths_members` |
+
+### 数据库关系图
+
+```
+dragon-pool-generator/run_pool_generator.py
+                ↓ 生成并保存
+        data/auction_monitor.db (dragon_pool表)
+                ↓ 读取股池
+auction-monitor-tdx/auction_collector_tdx_v2.py
+                ↓ 采集竞价数据并保存
+        data/auction_tdx_data.db (auction_snapshot表)
+```
 
 ---
 
 ## ⚠️ 注意事项
 
+### 关键依赖
+
 1. **Tushare Token**: 必须在 `.env` 文件中配置有效的 Tushare Token
 2. **通达信权限**: 竞价监控需要通达信 TQ 策略权限
-3. **数据更新**: 首次使用需要运行数据更新，耗时较长
-4. **网络连接**: 确保网络稳定，避免因断网导致数据获取失败
+3. **股池生成顺序**: **必须先运行 `dragon-pool-generator`，再运行 `auction-monitor-tdx`**
+
+### 常见问题
+
+**Q: 竞价监控报错 "无法加载龙头股池"**
+
+A: 你必须先运行股池生成器：
+```bash
+# 先执行这个
+python skills/dragon-pool-generator/scripts/run_pool_generator.py
+
+# 然后再启动监控
+python skills/auction-monitor-tdx/scripts/dragon_auction_auto.py
+```
+
+**Q: 股池数据过时了怎么办？**
+
+A: 股池必须每日收盘后重新生成，使用昨日数据会导致监控错误的股票。务必在 **15:00后** 重新运行：
+```bash
+python skills/dragon-pool-generator/scripts/run_pool_generator.py
+```
+
+**Q: 首次使用需要准备什么？**
+
+A: 首次使用只需：
+1. 配置 `.env` 文件（Tushare Token）
+2. 安装依赖 `pip install -r requirements.txt`
+3. 收盘后运行一次 `run_pool_generator.py` 生成首个股池
+
+### 其他
+
+- **网络连接**: 确保网络稳定，避免因断网导致数据获取失败
+- **数据更新**: 情绪监控首次使用可能需要更新历史数据，耗时较长
 
 ---
 

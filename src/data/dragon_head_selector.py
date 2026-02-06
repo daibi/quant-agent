@@ -163,28 +163,54 @@ class DragonHeadSelector:
         self.pro = ts.pro_api()
         self.data_store = DragonHeadDataStore()
         
+        # 初始化交易日历管理器
+        try:
+            from data.trade_calendar import TradeCalendarManager
+            self.cal_manager = TradeCalendarManager(tushare_pro=self.pro)
+        except Exception as e:
+            print(f"[DragonHeadSelector] 交易日历初始化失败: {e}")
+            self.cal_manager = None
+        
         print("[DragonHeadSelector] 初始化完成")
     
-    def get_yesterday_limit_up(self, trade_date: str) -> Tuple[pd.DataFrame, pd.DataFrame]:
+    def get_previous_trading_day(self, trade_date: str) -> str:
+        """获取前一个交易日（使用交易日历）"""
+        if self.cal_manager:
+            try:
+                return self.cal_manager.get_previous_trading_day(trade_date)
+            except Exception as e:
+                print(f"  获取前一交易日失败: {e}, 使用日历日")
+        
+        # 降级：使用日历日减1
+        return (datetime.strptime(trade_date, '%Y%m%d') - timedelta(days=1)).strftime('%Y%m%d')
+    
+    def get_limit_up_stocks(self, trade_date: str, use_previous_day: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
         """
-        获取昨日涨停数据
+        获取涨停数据
+        
+        Args:
+            trade_date: 交易日期
+            use_previous_day: 是否使用前一交易日数据（默认使用当日）
         
         Returns:
             (连板股DataFrame, 首板股DataFrame)
         """
-        yesterday = (datetime.strptime(trade_date, '%Y%m%d') - timedelta(days=1)).strftime('%Y%m%d')
-        
-        print(f"[DragonHeadSelector] 获取昨日({yesterday})涨停数据...")
+        if use_previous_day:
+            target_date = self.get_previous_trading_day(trade_date)
+            print(f"[DragonHeadSelector] 获取前一交易日({target_date})涨停数据...")
+        else:
+            target_date = trade_date
+            print(f"[DragonHeadSelector] 获取当日({target_date})涨停数据...")
         
         try:
             # 获取涨停榜单
-            df_limit = self.pro.limit_list_d(trade_date=yesterday, limit_type='U')
+            df_limit = self.pro.limit_list_d(trade_date=target_date, limit_type='U')
             
             if df_limit is None or df_limit.empty:
-                print(f"  昨日无涨停数据")
+                print(f"  无涨停数据")
                 return pd.DataFrame(), pd.DataFrame()
             
-            print(f"  昨日涨停: {len(df_limit)} 只")
+            print(f"  涨停总数: {len(df_limit)} 只")
             
             # 区分连板股和首板股
             # 连板天数 > 1 的是连板股
@@ -203,14 +229,17 @@ class DragonHeadSelector:
             print(f"  获取失败: {e}")
             return pd.DataFrame(), pd.DataFrame()
     
-    def get_hot_rank_stocks(self, trade_date: str, top_n: int = 100) -> pd.DataFrame:
+    def get_hot_rank_stocks(self, trade_date: str, top_n: int = 100, use_previous_day: bool = False) -> pd.DataFrame:
         """获取热榜股票"""
-        yesterday = (datetime.strptime(trade_date, '%Y%m%d') - timedelta(days=1)).strftime('%Y%m%d')
+        if use_previous_day:
+            target_date = self.get_previous_trading_day(trade_date)
+        else:
+            target_date = trade_date
         
-        print(f"[DragonHeadSelector] 获取热榜TOP{top_n}...")
+        print(f"[DragonHeadSelector] 获取热榜TOP{top_n} ({target_date})...")
         
         try:
-            df_hot = self.pro.ths_hot(trade_date=yesterday, market='热股', is_new='N')
+            df_hot = self.pro.ths_hot(trade_date=target_date, market='热股', is_new='N')
             
             if df_hot is None or df_hot.empty:
                 print(f"  无热榜数据")
@@ -317,13 +346,15 @@ class DragonHeadSelector:
             return pd.DataFrame()
     
     def select_dragon_pool(self, trade_date: Optional[str] = None, 
-                          max_pool_size: int = 200) -> List[Dict]:
+                          max_pool_size: int = 200,
+                          use_previous_day: bool = False) -> List[Dict]:
         """
         综合选股，生成龙头股池
         
         Args:
             trade_date: 交易日期，默认今天
             max_pool_size: 最大股票池数量
+            use_previous_day: 是否使用前一交易日数据（默认使用当日，盘后应设为False使用当日数据）
             
         Returns:
             股票池列表
@@ -331,15 +362,16 @@ class DragonHeadSelector:
         if trade_date is None:
             trade_date = datetime.now().strftime('%Y%m%d')
         
+        data_source = "前一交易日" if use_previous_day else "当日"
         print(f"\n{'='*60}")
-        print(f"龙头战法选股 - {trade_date}")
+        print(f"龙头战法选股 - {trade_date} (使用{data_source}数据)")
         print(f"{'='*60}\n")
         
         pool = []
         seen_codes: Set[str] = set()
         
         # 1. 连板股（优先级1，最高）
-        lianban, shouban = self.get_yesterday_limit_up(trade_date)
+        lianban, shouban = self.get_limit_up_stocks(trade_date, use_previous_day=use_previous_day)
         
         if not lianban.empty:
             print(f"\n>>> 加入连板股（优先级1）<<<")
@@ -381,7 +413,7 @@ class DragonHeadSelector:
             print(f"  已加入: {count} 只首板股")
         
         # 3. 热榜股（优先级3）
-        df_hot = self.get_hot_rank_stocks(trade_date, top_n=100)
+        df_hot = self.get_hot_rank_stocks(trade_date, top_n=100, use_previous_day=use_previous_day)
         if not df_hot.empty:
             print(f"\n>>> 加入热榜股（优先级3）<<<")
             count = 0
