@@ -1,0 +1,155 @@
+# =============================================================================
+# Python
+# =============================================================================
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+*.egg
+
+# Virtual environments
+venv/
+.venv/
+ENV/
+env/
+
+# =============================================================================
+# IDE / Editor
+# =============================================================================
+# VS Code
+.vscode/
+*.code-workspace
+
+# PyCharm / IntelliJ
+.idea/
+*.iml
+*.iws
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+*.ipynb
+
+# =============================================================================
+# Environment / Secrets (隐私文件)
+# =============================================================================
+# 环境变量文件（包含 Tushare Token 等敏感信息）
+.env
+.env.local
+.env.*.local
+
+# 密钥文件
+*.key
+*.pem
+*.cert
+secrets.json
+config.json
+
+# =============================================================================
+# Database / Data (本地数据文件)
+# =============================================================================
+# SQLite 数据库文件
+data/*.db
+data/*.db-journal
+data/*.db-wal
+data/*.db-shm
+data/*.bak
+
+# 其他数据格式
+*.sqlite
+*.sqlite3
+*.db
+
+# =============================================================================
+# Output / Generated Files (生成的输出文件)
+# =============================================================================
+# 图表输出
+output/*.png
+output/*.jpg
+output/*.jpeg
+output/*.gif
+output/*.svg
+
+# Excel 数据
+output/*.xlsx
+output/*.xls
+output/*.csv
+
+# PDF 报告
+output/*.pdf
+
+# 临时输出文件
+output/*.tmp
+
+# =============================================================================
+# Logs / Temp
+# =============================================================================
+# 日志文件
+*.log
+logs/
+log/
+
+# 临时文件
+tmp/
+temp/
+*.tmp
+*.swp
+*.swo
+*~
+
+# 缓存文件
+.cache/
+*.cache
+
+# =============================================================================
+# OS Generated Files
+# =============================================================================
+# macOS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+*.stackdump
+[Dd]esktop.ini
+$RECYCLE.BIN/
+
+# Linux
+*~
+.nfs*
+
+# =============================================================================
+# Project Specific (项目特定忽略)
+# =============================================================================
+# 调试目录
+debug/*.xlsx
+debug/*.png
+debug/*.log
+
+# 历史归档
+archive/
+archived/
+
+# 大型数据文件
+*.zip
+*.tar
+*.gz
+*.rar
+*.7z
+
+# 通达信相关（如果本地有）
+tdx/
+tdx_test/
+*.tdx
