@@ -29,13 +29,13 @@ class TradeCalendarManager:
         初始化交易日历管理器
         
         Args:
-            db_path: SQLite数据库路径，默认使用 skill 目录下的 data/trade_calendar.db
+            db_path: SQLite数据库路径，默认使用项目根目录下的 data/daily_data.db
             tushare_pro: Tushare Pro API 实例，用于获取数据
         """
         if db_path is None:
-            # 默认路径：skill 目录/data/trade_calendar.db
-            skill_root = Path(__file__).parent.parent
-            db_path = skill_root / "data" / "trade_calendar.db"
+            # 默认路径：项目根目录/data/daily_data.db（与其他模块一致）
+            project_root = Path(__file__).parent.parent.parent.parent.parent
+            db_path = project_root / "data" / "daily_data.db"
         
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)

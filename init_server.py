@@ -288,15 +288,23 @@ def init_ths_sectors():
     count = manager.update_sectors()
     print(f"  ✅ 已更新 {count} 个板块")
     
-    # 更新昨日涨停表现板块(883900)的成分股
-    print("  📊 更新昨日涨停表现板块(883900)成分股...")
-    member_count = manager.update_sector_members('883900')
-    print(f"  ✅ 已更新 {member_count} 个成分股")
+    # 更新重要板块的成分股
+    # 883900: 昨日涨停表现（情绪指标计算必需）
+    # 883910: 昨日连板（情绪指标计算必需）
+    important_sectors = ['883900', '883910']
+    
+    for sector_code in important_sectors:
+        try:
+            print(f"  📊 更新板块({sector_code})成分股...")
+            member_count = manager.update_sector_members(sector_code)
+            print(f"  ✅ 已更新 {member_count} 个成分股")
+        except Exception as e:
+            print(f"  ⚠️  板块({sector_code})更新失败: {e}")
     
     return True
 
 
-def init_historical_data(days: int = 30):
+def init_historical_data(days: int = 250):
     """初始化历史日线数据"""
     from tushare_client import TushareClient
     from trade_calendar_manager import TradeCalendarManager
@@ -325,7 +333,7 @@ def init_historical_data(days: int = 30):
     return True
 
 
-def init_three_line_cache(days: int = 30):
+def init_three_line_cache(days: int = 250):
     """初始化三线数据缓存"""
     from tushare_client import TushareClient
     from trade_calendar_manager import TradeCalendarManager
@@ -379,9 +387,9 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 使用示例:
-  python init_server.py              # 标准初始化 (30天历史数据)
+  python init_server.py              # 标准初始化 (250天历史数据，推荐)
   python init_server.py --quick      # 快速初始化 (仅基础数据)
-  python init_server.py --full       # 完整初始化 (90天历史数据)
+  python init_server.py --full       # 完整初始化 (365天历史数据)
   python init_server.py --days 180   # 自定义历史数据天数
         """
     )
@@ -389,15 +397,15 @@ def main():
     parser.add_argument('--quick', action='store_true', 
                         help='快速模式: 仅初始化基础数据，不获取历史日线')
     parser.add_argument('--full', action='store_true',
-                        help='完整模式: 获取90天历史数据')
-    parser.add_argument('--days', type=int, default=30,
-                        help='指定历史数据天数 (默认: 30)')
+                        help='完整模式: 获取365天历史数据')
+    parser.add_argument('--days', type=int, default=250,
+                        help='指定历史数据天数 (默认: 250，满足百日新高计算)')
     
     args = parser.parse_args()
     
     # 确定模式
     if args.full:
-        days = 90
+        days = 365
         mode = "完整模式"
     elif args.quick:
         days = 0
