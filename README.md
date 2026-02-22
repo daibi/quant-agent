@@ -29,6 +29,11 @@ quant-agent/
 │       └── dragon_head_selector.py   # 龙头股筛选器
 │
 └── skills/                       # 功能模块（Skill）
+    ├── sector-analyzer/          # 板块分析模块（纯本地数据）⭐ 推荐
+    │   ├── README.md
+    │   └── scripts/
+    │       ├── sector_analyzer.py      # 板块分析主脚本
+    │       └── tdx_local_sector_manager.py  # 通达信板块数据管理
     ├── sentiment-monitor/        # 情绪周期监控（盘后/盘前）
     │   ├── README.md
     │   └── scripts/
@@ -93,7 +98,6 @@ pip install -r requirements.txt
 # 复制示例文件
 cp .env.example .env
 
-# 编辑 .env 文件，填入你的 Tushare Token
 # Windows:
 notepad .env
 # macOS/Linux:
@@ -106,7 +110,31 @@ vim .env
 TUSHARE_TOKEN=your_tushare_token_here
 ```
 
-### 4. 验证安装
+### 4. 初始化数据 (新服务器必需)
+
+在新服务器上首次运行时，需要初始化基础数据：
+
+```bash
+# 运行初始化脚本 (推荐标准模式，获取30天历史数据)
+python init_server.py
+
+# 或快速模式 (仅基础数据，不获取历史日线)
+python init_server.py --quick
+
+# 或完整模式 (获取90天历史数据)
+python init_server.py --full
+```
+
+初始化内容：
+- 创建数据库表结构
+- 获取交易日历数据
+- 获取同花顺板块列表
+- 获取历史日线数据 (可选)
+- 预计算三线数据缓存 (可选)
+
+详细部署指南见：[DEPLOYMENT.md](DEPLOYMENT.md)
+
+### 5. 验证安装
 
 ```bash
 # 测试基础功能
@@ -161,7 +189,43 @@ python run_sentiment_monitor.py
 
 ## 📊 功能模块
 
-### 一、情绪周期监控 (Sentiment Monitor)
+### 一、板块分析 (Sector Analyzer) ⭐ 推荐
+
+基于本地日线数据的板块分析模块，**纯本地运行，无需 Tushare API**。
+
+#### 特点
+- ✅ 从 `data/daily_data.db` 读取日线数据，不调用 Tushare API
+- ✅ 自动检查数据完整性，数据不存在时提醒
+- ✅ 自动判断最近交易日（今天或前序交易日）
+- ✅ 识别上涨队列板块和断板板块
+- ✅ 速度更快（约1-2分钟分析512个板块）
+
+#### 使用方法
+
+```bash
+cd debug
+
+# 分析最近交易日（自动判断）
+python sector_analyzer.py
+
+# 分析指定日期
+python sector_analyzer.py --date 20260206
+
+# 只检查数据是否存在
+python sector_analyzer.py --check-only
+```
+
+#### 输出
+- `data/featured_sectors.db` - 精选板块数据
+- `output/featured_sectors_YYYYMMDD.csv` - CSV报告
+
+#### 数据要求
+- 需要 `data/daily_data.db` 包含目标日期的日线数据
+- 如果数据不存在，模块会提醒并提供解决方案
+
+---
+
+### 二、情绪周期监控 (Sentiment Monitor)
 
 监控市场情绪的三个核心指标：
 
@@ -209,7 +273,7 @@ python run_sentiment_monitor.py --start 20260113 --end 20260130
 
 ---
 
-### 二、竞价监控 (Auction Monitor TDX)
+### 三、竞价监控 (Auction Monitor TDX)
 
 基于通达信 TDX 的实时竞价监控系统，支持 5 档盘口数据监控。
 
@@ -287,7 +351,7 @@ python skills/auction-monitor-tdx/scripts/dragon_auction_auto.py
 
 ---
 
-### 三、龙头股池生成器 (Dragon Pool Generator)
+### 四、龙头股池生成器 (Dragon Pool Generator)
 
 **⏰ 每日必做**：盘后自动生成下一交易日的竞价监控股池。
 
@@ -331,7 +395,7 @@ python run_pool_generator.py --show-latest
 
 ---
 
-### 四、龙头股筛选器 (Dragon Head Selector - 核心库)
+### 五、龙头股筛选器 (Dragon Head Selector - 核心库)
 
 **🔧 开发者使用**：核心选股逻辑库，被 `dragon-pool-generator` 调用。
 
@@ -365,7 +429,7 @@ for stock in pool[:10]:
 
 ---
 
-### 五、数据管理
+### 六、数据管理
 
 #### 日线数据更新
 
