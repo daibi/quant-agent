@@ -184,38 +184,7 @@ python run_three_line_chart.py --start 20260101 --end 20260220
 
 ---
 
-### 二、板块分析 (Sector Analyzer)
-
-基于本地日线数据的板块分析模块，**纯本地运行，无需额外 API 调用**。
-
-#### 特点
-- ✅ 从 `data/daily_data.db` 读取日线数据
-- ✅ 自动检查数据完整性
-- ✅ 识别上涨队列板块和断板板块
-- ✅ 自动跳过银行、券商等板块（可配置）
-
-#### 使用方法
-
-```bash
-cd debug
-
-# 分析最近交易日（自动判断）
-python sector_analyzer.py
-
-# 分析指定日期
-python sector_analyzer.py --date 20260206
-
-# 只检查数据是否存在
-python sector_analyzer.py --check-only
-```
-
-#### 输出
-- `data/featured_sectors.db` - 精选板块数据
-- `output/featured_sectors_YYYYMMDD.csv` - CSV报告
-
----
-
-### 三、数据管理
+### 二、数据管理
 
 #### 日线数据更新
 
@@ -270,12 +239,6 @@ python scripts/run.py
 
 # 查看输出
 ls output/
-```
-
-**板块分析（可选）**:
-```bash
-cd debug
-python sector_analyzer.py
 ```
 
 ### 定期维护
